@@ -40,3 +40,6 @@ logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# 计划任务包装脚本（本机路径生成物，不入库）
+scripts/sync_task.cmd

@@ -256,6 +256,10 @@ chunk:
 
 retrieval:
   hybrid: true                         # BM25+向量 RRF 融合(失败自动退纯向量)
+  rrf:                                 # RRF 融合口径（50 条评测：concat 优于 per_list）
+    mode: concat                       # concat（默认）| per_list
+    weights: [1.0, 1.0]                # [向量, BM25]；仅 per_list 模式生效
+    k: 60                              # RRF 平滑常数
   crag:                                # CRAG-lite: 低置信自动改写重检一次
     enabled: true
     min_top1_score: 0.75               # normalize 后 sigmoid 分数, 实测标定
@@ -269,18 +273,21 @@ retrieval:
                                        # 0.95 兜底极端情况，正例零误伤。
 
 rerank:
-  enabled: true                        # ★ 强烈建议开启，性价比最高
+  enabled: false                       # ★ 50 条评测：v2-m3@400 MRR +1.2pp，但 Recall −0.6pp、
+                                       #   nDCG −1.0pp，且 CPU 单查询 22s（GPU 0.98s）；
+                                       #   召回优先 → 默认关闭。开启前须重标 crag 低置信阈值。
   backend: api                         # ⚠️ 死配置：代码只读 rerank.local.model，
                                        #    api.* 组从未生效（2026-09-30 grep 复核）
   local:
     model: BAAI/bge-reranker-v2-m3
-    device: cpu
+    # ⚠️ 此键当前未被读取：实现里写死 FlagReranker(..., device="cpu")，而该类参数名是
+    #    devices（复数），传 device 会被 **kwargs 吞掉，实际设备由 cuda.is_available() 决定。
   api:
     provider: siliconflow
     model: BAAI/bge-reranker-v2-m3      # 免费
     fallback_provider: bailian
     fallback_model: qwen3-rerank        # ¥0.62/M
-  top_k_in: 8
+  top_k_in: 20                         # 候选池（50 条评测基线 20）
   top_k_out: 5
   # ★ 实测（2026-08-30）：分数是 sigmoid 归一化到 [0,1]，且强烈两极化 ——
   #   强相关 0.9997 / 不相关 0.000016，中间值极少。
